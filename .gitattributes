@@ -5,3 +5,7 @@ armv7l/wiro-chroot-boot text eol=lf
 .github/workflows/*.yml text eol=lf
 PACKAGES.txt text eol=lf
 armv7l/PACKAGES.txt text eol=lf
+# rpcd plugins are shell scripts with #!/bin/sh - CRLF breaks the interpreter
+chroot-overlay/usr/libexec/rpcd/* text eol=lf
+# UCI config files must stay LF (CRLF corrupts uci parsing)
+chroot-overlay/etc/config/* text eol=lf
