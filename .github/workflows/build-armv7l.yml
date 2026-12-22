@@ -80,15 +80,11 @@ jobs:
           wget -q "$ARGON_URL" -O /tmp/argon.ipk
           mkdir -p /tmp/argon
           ROOTFS="$GITHUB_WORKSPACE/build/rootfs"
-          # ipk is an ar archive: data.tar.gz holds the payload
-          cd /tmp/argon && ar x /tmp/argon.ipk
-          for f in data.tar.gz data.tar.zst; do
-            [ -f "$f" ] || continue
-            case "$f" in
-              data.tar.gz) tar -xzf "$f" -C "$ROOTFS" ;;
-              data.tar.zst) tar --zstd -xf "$f" -C "$ROOTFS" ;;
-            esac
-          done
+          # jerrykuku release .ipk is a gzip-compressed tar containing
+          # debian-binary + data.tar.gz + control.tar.gz (NOT an ar archive).
+          cd /tmp/argon
+          gzip -dc /tmp/argon.ipk | tar -xf -
+          tar -xzf data.tar.gz -C "$ROOTFS"
           echo "argon installed:"; find "$ROOTFS" -path '*themes/argon*' -type f | head -5
 
       - name: Inject chroot-overlay into rootfs
