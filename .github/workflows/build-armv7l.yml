@@ -107,6 +107,8 @@ jobs:
           # ubus objects register (otherwise LuCI shows "Object not found").
           chmod 0755 build/rootfs/usr/libexec/rpcd/* 2>/dev/null || true
           chmod 0755 build/rootfs/usr/sbin/wiro-chroot-boot 2>/dev/null || true
+          # bin/df is our chroot-safe wrapper script - must be executable
+          chmod 0755 build/rootfs/bin/df 2>/dev/null || true
 
           # Safety net: verify busybox is still a real ELF (>=100KB) and sh resolves.
           BBSIZE=$(stat -c%s build/rootfs/bin/busybox)
@@ -115,7 +117,7 @@ jobs:
             echo "ERROR: busybox got clobbered, restoring from source tarball"
             tar -xzf "${{ steps.rootfs.outputs.TARBALL }}" -C build/rootfs bin/busybox
             chmod 0755 build/rootfs/bin/busybox
-            ln -sfn busybox build/rootfs/bin/df
+            # NOTE: do NOT relink bin/df to busybox - it is our wrapper script
           fi
           ls -l build/rootfs/bin/sh build/rootfs/bin/busybox build/rootfs/bin/df
 
