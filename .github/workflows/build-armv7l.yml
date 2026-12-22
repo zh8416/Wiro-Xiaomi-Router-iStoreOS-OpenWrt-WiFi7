@@ -89,9 +89,28 @@ jobs:
 
       - name: Inject chroot-overlay into rootfs
         run: |
+          # CRITICAL: the fresh rootfs has bin/df -> bin/busybox (symlink).
+          # chroot-overlay/bin/df is an 853-byte shell wrapper. A plain `cp -a`
+          # FOLLOWS that symlink and overwrites the real busybox ELF with the
+          # wrapper, which breaks bin/sh -> busybox and makes wiro-ctl report
+          # "Chroot rootfs missing". Remove the symlink before copying so cp
+          # creates a regular file instead of dereferencing into busybox.
+          rm -f build/rootfs/bin/df
+
           # chroot-overlay mirrors the rootfs layout; copy it over verbatim.
           # Its custom header.htm overwrites argon's stock one to add the Wiro top-bar button.
           cp -a chroot-overlay/. build/rootfs/
+
+          # Safety net: verify busybox is still a real ELF (>=100KB) and sh resolves.
+          BBSIZE=$(stat -c%s build/rootfs/bin/busybox)
+          echo "busybox size: $BBSIZE bytes"
+          if [ "$BBSIZE" -lt 100000 ]; then
+            echo "ERROR: busybox got clobbered, restoring from source tarball"
+            tar -xzf "${{ steps.rootfs.outputs.TARBALL }}" -C build/rootfs bin/busybox
+            chmod 0755 build/rootfs/bin/busybox
+            ln -sfn busybox build/rootfs/bin/df
+          fi
+          ls -l build/rootfs/bin/sh build/rootfs/bin/busybox build/rootfs/bin/df
 
           # ARMv7l-specific boot entry (quickstart/FastNet excluded)
           install -m 0755 armv7l/wiro-chroot-boot build/rootfs/usr/sbin/wiro-chroot-boot
