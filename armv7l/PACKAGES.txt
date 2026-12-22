@@ -1,0 +1,42 @@
+# Wiro-OS ARMv7l rootfs package set
+# Derived from the ARM64 reference image opkg/status (217 pkgs), minus:
+#   - kernel / kmod-* / grub2-efi-arm  (chroot reuses the stock MiWiFi kernel)
+#   - orangeyoo-quickstart / FastNet    (aarch64-only Go binaries)
+#   - linkease-* / luci-app-store/istorex (private feeds, replaced by open equivalents)
+# Base: OpenWrt 23.05.5 armsr/armv7 ImageBuilder
+
+# --- core userspace ---
+# NOTE: base-files / libc / libgcc1 are built into ImageBuilder rootfs by default; do NOT list them here.
+busybox
+bash gawk coreutils coreutils-base64 coreutils-sort coreutils-nohup coreutils-timeout coreutils-stty
+tar gzip xz xz-utils bzip2 unzip jq
+ca-bundle ca-certificates
+jansson4 libjson-c5 libblobmsg-json20230523
+jshn jsonfilter ucode ucode-mod-fs ucode-mod-lua ucode-mod-ubus ucode-mod-uci ucode-mod-html ucode-mod-math
+libubox20230523 libubus20230605 libuci20130104 libuclient20201210
+ubus ubusd uci uclient-fetch logd urngd urandom-seed
+procd
+
+# --- web / LuCI stack ---
+uhttpd uhttpd-mod-ubus uhttpd-mod-lua
+rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci rpcd-mod-rrdns rpcd-mod-ucode
+lua liblua5.1.5 liblucihttp-lua liblucihttp-ucode liblucihttp0
+luci luci-base luci-compat luci-light luci-lua-runtime
+luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system
+luci-lib-base luci-lib-ip luci-lib-jsonc luci-lib-nixio luci-lib-ipkg
+luci-proto-ipv6 luci-proto-ppp luci-ssl
+luci-i18n-base-zh-cn
+luci-theme-bootstrap
+# luci-theme-argon is NOT in official feed -> injected from jerrykuku all-arch ipk in the workflow
+# luci-lib-xterm / luci-app-filetransfer are third-party; omitted for a clean build
+ttyd
+luci-app-firewall luci-app-opkg luci-i18n-firewall-zh-cn luci-i18n-opkg-zh-cn
+luci-app-ddns ddns-scripts ddns-scripts-services luci-i18n-ddns-zh-cn
+
+# --- network helpers (userland only, no kmod) ---
+netifd dnsmasq-full odhcpd-ipv6only odhcp6c
+ip-full curl
+resolveip
+
+# --- docker CLI + LuCI (reuses host docker.sock bind-mounted by wiro-ctl) ---
+docker luci-app-dockerman luci-lib-docker luci-i18n-dockerman-zh-cn

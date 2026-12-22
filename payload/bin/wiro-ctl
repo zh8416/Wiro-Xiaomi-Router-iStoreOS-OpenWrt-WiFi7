@@ -238,7 +238,8 @@ mount_chroot() {
         RD09) model="BE7000" ;;
         RC01) model="BE10000" ;;
         RN02) model="BE6500" ;;
-        RN04) model="全屋路由 BE3600 Pro" ;;
+        RN04) model="BE3600 Pro 套装版" ;;
+        RP02) model="BE3600 Pro 网线版" ;;
         RN01) model="BE3600 Pro" ;;
         RB06) model="AX6000" ;;
         RA70) model="AX9000" ;;

@@ -1,0 +1,141 @@
+name: Build Wiro-OS ARMv7l rootfs
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish as a Release with this tag (leave empty to only upload artifact)'
+        required: false
+        default: ''
+  push:
+    branches: [armv7l-xiaomi-be3600]
+    paths:
+      - 'armv7l/**'
+      - 'chroot-overlay/**'
+      - 'payload/**'
+      - '.github/workflows/build-armv7l.yml'
+
+permissions:
+  contents: write
+
+env:
+  OPENWRT_VER: 23.05.5
+  TARGET: armsr/armv7
+  IB: openwrt-imagebuilder-23.05.5-armsr-armv7.Linux-x86_64
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libncurses5-dev zlib1g-dev \
+            gawk git gettext libssl-dev xsltproc rsync wget unzip curl file
+
+      - name: Download OpenWrt ARMv7 ImageBuilder
+        run: |
+          BASE="https://downloads.openwrt.org/releases/${OPENWRT_VER}/targets/${TARGET}/"
+          URL="${BASE}${IB}.tar.xz"
+          echo "Downloading $URL"
+          wget -q --show-progress "$URL" -O imagebuilder.tar.xz
+          tar -xf imagebuilder.tar.xz
+          ls -d "$IB"
+
+      - name: Assemble PACKAGES argument
+        id: pkg
+        run: |
+          PACKAGES=$(grep -vE '^\s*#|^\s*$' armv7l/PACKAGES.txt | tr '\n' ' ' | sed 's/ $//')
+          echo "PACKAGES=$PACKAGES" >> $GITHUB_OUTPUT
+          echo "Package count: $(echo $PACKAGES | wc -w)"
+
+      - name: Build rootfs with ImageBuilder
+        run: |
+          cd "$IB"
+          make image PROFILE=generic PACKAGES="${{ steps.pkg.outputs.PACKAGES }}" \
+            EXTRA_IMAGE_NAME=wiro-armv7l 2>&1 | tee /tmp/ib-build.log
+          echo "=== build output ==="
+          find bin/targets -type f | sort
+
+      - name: Locate and extract rootfs
+        id: rootfs
+        run: |
+          TARBALL=$(find "$IB/bin/targets" -name '*rootfs.tar.gz' | head -1)
+          if [ -z "$TARBALL" ]; then
+            echo "ERROR: no rootfs.tar.gz produced. ImageBuilder log tail:" >&2
+            tail -60 /tmp/ib-build.log >&2
+            exit 1
+          fi
+          echo "Using $TARBALL"
+          mkdir -p build/rootfs
+          tar -xzf "$TARBALL" -C build/rootfs
+          echo "TARBALL=$TARBALL" >> $GITHUB_OUTPUT
+
+      - name: Inject luci-theme-argon (all-arch ipk, not in official feed)
+        run: |
+          ARGON_URL="https://github.com/jerrykuku/luci-theme-argon/releases/download/v3.2.2/luci-theme-argon_3.2.2_all.ipk"
+          wget -q "$ARGON_URL" -O /tmp/argon.ipk
+          mkdir -p /tmp/argon
+          ROOTFS="$GITHUB_WORKSPACE/build/rootfs"
+          # ipk is an ar archive: data.tar.gz holds the payload
+          cd /tmp/argon && ar x /tmp/argon.ipk
+          for f in data.tar.gz data.tar.zst; do
+            [ -f "$f" ] || continue
+            case "$f" in
+              data.tar.gz) tar -xzf "$f" -C "$ROOTFS" ;;
+              data.tar.zst) tar --zstd -xf "$f" -C "$ROOTFS" ;;
+            esac
+          done
+          echo "argon installed:"; find "$ROOTFS" -path '*themes/argon*' -type f | head -5
+
+      - name: Inject chroot-overlay into rootfs
+        run: |
+          # chroot-overlay mirrors the rootfs layout; copy it over verbatim.
+          # Its custom header.htm overwrites argon's stock one to add the Wiro top-bar button.
+          cp -a chroot-overlay/. build/rootfs/
+
+          # ARMv7l-specific boot entry (quickstart/FastNet excluded)
+          install -m 0755 armv7l/wiro-chroot-boot build/rootfs/usr/sbin/wiro-chroot-boot
+
+          # Set hostname to match the ARM64 reference behaviour
+          echo 'Wiro-BE3600Pro' > build/rootfs/etc/hostname
+
+          # Ensure the autoupdate guard cannot re-introduce aarch64 blobs
+          mkdir -p build/rootfs/tmp/wiro
+
+      - name: Package Wiro-OS ARMv7l
+        run: |
+          cd build
+          tar -czf ../wiro-os-armv7l.tar.gz rootfs
+          cd ..
+          ls -lh wiro-os-armv7l.tar.gz
+          sha256sum wiro-os-armv7l.tar.gz | tee wiro-os-armv7l.tar.gz.sha256
+          echo "=== top-level layout ==="
+          tar -tzf wiro-os-armv7l.tar.gz | head -15
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiro-os-armv7l
+          path: |
+            wiro-os-armv7l.tar.gz
+            wiro-os-armv7l.tar.gz.sha256
+            payload/bin/wiro-ctl
+          retention-days: 90
+
+      - name: Publish Release (on tag input)
+        if: ${{ github.event.inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          gh release create "$TAG" \
+            wiro-os-armv7l.tar.gz wiro-os-armv7l.tar.gz.sha256 payload/bin/wiro-ctl \
+            --title "Wiro-OS ARMv7l $TAG (Xiaomi BE3600 Pro)" \
+            --notes "ARMv7l rootfs for Xiaomi BE3600 Pro RN04/RP02 via Wiro chroot. Built from OpenWrt ${OPENWRT_VER} armsr/armv7 ImageBuilder. Native rrm/wnm roaming support. Stock MiWiFi kernel reused, no flashing." \
+            --generate-notes 2>/dev/null || \
+          gh release upload "$TAG" \
+            wiro-os-armv7l.tar.gz wiro-os-armv7l.tar.gz.sha256 payload/bin/wiro-ctl --clobber

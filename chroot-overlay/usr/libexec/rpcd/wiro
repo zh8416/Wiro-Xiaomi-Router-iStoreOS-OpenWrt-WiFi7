@@ -150,7 +150,11 @@ case "$1" in
                     for(i=1;i<=ni;i++){
                         s=ifs[i]; if(val[s,"ssid"]=="") continue
                         if(c++) printf ","
-                        printf "{\"id\":\"%s\",\"device\":\"%s\",\"ssid\":\"%s\",\"mode\":\"%s\",\"encryption\":\"%s\",\"disabled\":\"%s\",\"k\":\"%s\",\"v\":\"%s\",\"r\":\"%s\"}", jesc(s),jesc(val[s,"device"]),jesc(val[s,"ssid"]),jesc(val[s,"mode"]),jesc(val[s,"encryption"]),jesc(val[s,"disabled"]),jesc(val[s,"ieee80211k"]),jesc(val[s,"ieee80211v"]),jesc(val[s,"ieee80211r"])
+                        # ARMv7l Xiaomi MiWiFi uses rrm/wnm; ARM64 uses ieee80211k/v. Prefer native, fall back to standard.
+                        kv=val[s,"rrm"];   if(kv=="") kv=val[s,"ieee80211k"]
+                        vv=val[s,"wnm"];   if(vv=="") vv=val[s,"ieee80211v"]
+                        rr=val[s,"ieee80211r"]
+                        printf "{\"id\":\"%s\",\"device\":\"%s\",\"ssid\":\"%s\",\"mode\":\"%s\",\"encryption\":\"%s\",\"disabled\":\"%s\",\"k\":\"%s\",\"v\":\"%s\",\"r\":\"%s\"}", jesc(s),jesc(val[s,"device"]),jesc(val[s,"ssid"]),jesc(val[s,"mode"]),jesc(val[s,"encryption"]),jesc(val[s,"disabled"]),jesc(kv),jesc(vv),jesc(rr)
                     }
                 }'
                 printf ']}\n'
@@ -162,6 +166,9 @@ case "$1" in
                 if [ -n "$k" ] && [ -n "$v" ]; then
                     for sec in $(uci -q -c "$HOST_UCI" show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
                         [ "$(uci -q -c "$HOST_UCI" get wireless.${sec}.mode)" = "ap" ] || continue
+                        # Write both native ARMv7l fields (rrm/wnm) and standard fields (ieee80211k/v)
+                        uci -c "$HOST_UCI" set "wireless.${sec}.rrm=${k}" 2>/dev/null || true
+                        uci -c "$HOST_UCI" set "wireless.${sec}.wnm=${v}" 2>/dev/null || true
                         uci -c "$HOST_UCI" set "wireless.${sec}.ieee80211k=${k}" 2>/dev/null || true
                         uci -c "$HOST_UCI" set "wireless.${sec}.ieee80211v=${v}" 2>/dev/null || true
                     done

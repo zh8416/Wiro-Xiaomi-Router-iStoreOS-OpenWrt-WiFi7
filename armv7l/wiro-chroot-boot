@@ -1,0 +1,38 @@
+#!/bin/sh
+# Wiro-OS chroot boot entry for ARMv7l Xiaomi MiWiFi (BE3600 Pro RN04/RP02)
+# Replaces the ARM64-only original: quickstart / FastNet are aarch64 binaries
+# and are intentionally omitted. Native rrm/wnm roaming fields are handled by
+# chroot-overlay/usr/libexec/rpcd/wiro.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mkdir -p /tmp/run /var/run/ubus /var/lock /tmp/log /tmp/state /tmp/luci-modulecache
+
+/sbin/ubusd -s /var/run/ubus/ubus.sock >/tmp/log/ubusd.log 2>&1 &
+echo $! > /tmp/run/ubusd.pid
+i=0
+while [ ! -S /var/run/ubus/ubus.sock ] && [ "$i" -lt 20 ]; do
+    sleep 1
+    i=$((i + 1))
+done
+
+/sbin/rpcd -s /var/run/ubus/ubus.sock -t 30 >/tmp/log/rpcd.log 2>&1 &
+echo $! > /tmp/run/rpcd.pid
+sleep 1
+
+# Start iStore if present in the ARMv7l image (Architecture: all scripts are reusable)
+[ -x /etc/init.d/istore ] && /etc/init.d/istore boot >/tmp/log/istore.log 2>&1 || true
+
+/usr/sbin/uhttpd -f -h /www -r Wiro-BE3600Pro -x /cgi-bin -u /ubus -t 60 -T 30 \
+    -k 20 -A 1 -n 3 -N 100 -R -p 0.0.0.0:8899 -p [::]:8899 \
+    >/tmp/log/uhttpd.log 2>&1 &
+echo $! > /tmp/run/uhttpd.pid
+
+for s in /etc/rc.d/S*; do
+    [ -x "$s" ] || continue
+    bn="$(basename "$s")"
+    case "$bn" in
+        *boot|*cron|*dnsmasq|*done|*dropbear|*firewall|*gpio_switch|*istore|*led|*log|*network|*odhcpd|*packet_steering|*rpcd|*sysctl|*sysfixtime|*sysntpd|*system|*tasks|*ucitrack|*uhttpd|*umount|*urandom_seed|*urngd)
+            continue ;;
+    esac
+    "$s" start >/dev/null 2>&1 &
+done
+exit 0
