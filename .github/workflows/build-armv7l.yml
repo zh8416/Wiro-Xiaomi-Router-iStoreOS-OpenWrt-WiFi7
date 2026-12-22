@@ -101,6 +101,13 @@ jobs:
           # Its custom header.htm overwrites argon's stock one to add the Wiro top-bar button.
           cp -a chroot-overlay/. build/rootfs/
 
+          # CRITICAL: Git checkout on Linux may preserve 644 for rpcd scripts sourced
+          # from a Windows-formatted repo, and rpcd silently skips non-executable
+          # scripts in usr/libexec/rpcd/. Force-executable them so wiro/network
+          # ubus objects register (otherwise LuCI shows "Object not found").
+          chmod 0755 build/rootfs/usr/libexec/rpcd/* 2>/dev/null || true
+          chmod 0755 build/rootfs/usr/sbin/wiro-chroot-boot 2>/dev/null || true
+
           # Safety net: verify busybox is still a real ELF (>=100KB) and sh resolves.
           BBSIZE=$(stat -c%s build/rootfs/bin/busybox)
           echo "busybox size: $BBSIZE bytes"

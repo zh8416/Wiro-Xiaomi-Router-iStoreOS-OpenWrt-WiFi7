@@ -1,0 +1,43 @@
+#!/bin/sh
+# Signature: orangeyoo@50848 | Version: orangeyoo@mi
+case "$1" in
+    list)
+        printf "{\"board\":{},\"info\":{}}\n"
+        ;;
+    call)
+        case "$2" in
+            board)
+                k="$(uname -r 2>/dev/null || echo 6.6.47)"
+                hw="$(cat /tmp/wiro_hw 2>/dev/null | tr -d "\r\n")"
+                m="$(cat /tmp/wiro_model 2>/dev/null | tr -d "\r\n")"
+                [ -z "$m" ] && m="$(uci -q get system.@system[0].hostname 2>/dev/null || echo "BE7200 Pro")"
+                full_m="Xiaomi ${m}"
+                [ -n "$hw" ] && [ "$hw" != "UNKNOWN" ] && full_m="Xiaomi ${m} (${hw})"
+                [ -f /etc/openwrt_release ] && . /etc/openwrt_release
+                bn="$(cat /tmp/wiro_board 2>/dev/null | tr -d "\r\n")"
+                [ -z "$bn" ] && bn="$(cat /tmp/sysinfo/board_name 2>/dev/null | tr -d "\r\n")"
+                cpu="$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^ //')"
+                [ -z "$cpu" ] && cpu="ARMv7 Processor"
+                printf "{\"kernel\":\"%s\",\"hostname\":\"%s\",\"system\":\"%s\",\"model\":\"%s\",\"board_name\":\"xiaomi,%s\",\"rootfs_type\":\"ubifs\",\"release\":{\"distribution\":\"%s\",\"version\":\"%s\",\"revision\":\"%s\",\"target\":\"%s\",\"description\":\"%s\"}}\n" \
+                    "$k" "$m" "$cpu" "$full_m" "${bn:-be3600pro}" "${DISTRIB_ID:-Wiro iStoreOS}" "${DISTRIB_RELEASE:-23.05.5}" "${DISTRIB_REVISION:-armv7l-zh8416}" "${DISTRIB_TARGET:-armsr/armv7}" "${DISTRIB_DESCRIPTION:-Wiro iStoreOS 23.05.5 (armv7l)}"
+                ;;
+            info)
+                now="$(date +%s 2>/dev/null || echo 0)"
+                up="$(awk "{print int(\$1)}" /proc/uptime 2>/dev/null || echo 0)"
+                load="$(awk "{printf \"%d,%d,%d\", \$1*65536, \$2*65536, \$3*65536}" /proc/loadavg 2>/dev/null || echo 0,0,0)"
+                mem="$(awk "
+                    /^MemTotal:/{t=\$2*1024}
+                    /^MemFree:/{f=\$2*1024}
+                    /^Shmem:/{s=\$2*1024}
+                    /^Buffers:/{b=\$2*1024}
+                    /^MemAvailable:/{a=\$2*1024}
+                    /^Cached:/{c=\$2*1024}
+                    /^SwapTotal:/{st=\$2*1024}
+                    /^SwapFree:/{sf=\$2*1024}
+                    END{printf \"\\\"memory\\\":{\\\"total\\\":%.0f,\\\"free\\\":%.0f,\\\"shared\\\":%.0f,\\\"buffered\\\":%.0f,\\\"available\\\":%.0f,\\\"cached\\\":%.0f},\\\"swap\\\":{\\\"total\\\":%.0f,\\\"free\\\":%.0f}\", t, f, s, b, a, c, st, sf}
+                " /proc/meminfo 2>/dev/null)"
+                printf "{\"localtime\":%s,\"uptime\":%s,\"load\":[%s],%s}\n" "$now" "$up" "$load" "$mem"
+                ;;
+        esac
+        ;;
+esac

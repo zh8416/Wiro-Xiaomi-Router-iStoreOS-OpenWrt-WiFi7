@@ -1,0 +1,16 @@
+config core main
+	option lang 'zh-cn'
+	option mediaurlbase '/luci-static/argon'
+	option resourcebase '/luci-static/resources'
+	option ubuspath '/ubus/'
+
+config internal languages
+
+config internal sauth
+	option sessionpath '/tmp/luci-sessions'
+	option sessiontime 3600
+
+config internal ccache
+	option enable 1
+
+config internal themes
