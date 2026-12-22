@@ -13,3 +13,5 @@ chroot-overlay/etc/config/* text eol=lf
 chroot-overlay/bin/df text eol=lf
 # LuCI JS views - LF to keep templates consistent
 chroot-overlay/www/**/*.js text eol=lf
+# LuCI Lua controllers - LF (CRLF breaks Lua loadstring on some builds)
+chroot-overlay/usr/lib/lua/luci/controller/*.lua text eol=lf
