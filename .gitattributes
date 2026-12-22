@@ -1,0 +1,7 @@
+# Shell scripts and build configs must stay LF on all platforms (CI runs on Linux)
+*.sh text eol=lf
+wiro-chroot-boot text eol=lf
+armv7l/wiro-chroot-boot text eol=lf
+.github/workflows/*.yml text eol=lf
+PACKAGES.txt text eol=lf
+armv7l/PACKAGES.txt text eol=lf
