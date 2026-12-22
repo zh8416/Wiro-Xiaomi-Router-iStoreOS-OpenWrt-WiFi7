@@ -7,6 +7,25 @@
 
 # --- core userspace ---
 # NOTE: base-files / libc / libgcc1 are built into ImageBuilder rootfs by default; do NOT list them here.
+# Exclusions (- prefix): chroot reuses the stock kernel, so no NIC kmods are needed.
+# PROFILE=generic pulls these by default but their kmods are unavailable on armsr/armv7,
+# causing opkg_install_cmd Error 255. dnsmasq conflicts with dnsmasq-full below.
+-dnsmasq
+-kmod-amazon-ena
+-kmod-bcmgenet
+-kmod-dwmac-imx
+-kmod-dwmac-rockchip
+-kmod-dwmac-sun8i
+-kmod-fsl-dpaa1-net
+-kmod-fsl-dpaa2-net
+-kmod-fsl-enetc-net
+-kmod-fsl-fec
+-kmod-mvneta
+-kmod-mvpp2
+-kmod-octeontx2-net
+-kmod-renesas-net-avb
+-kmod-thunderx-net
+
 busybox
 bash gawk coreutils coreutils-base64 coreutils-sort coreutils-nohup coreutils-timeout coreutils-stty
 tar gzip xz xz-utils bzip2 unzip jq
