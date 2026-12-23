@@ -216,11 +216,14 @@ mount_chroot() {
     # Bridge host Docker socket (prefer external USB/M.2 /var/run/docker1.sock when enabled, else /var/run/docker.sock), stock Docker CLI binary, and external USB mounts
     mkdir -p "$CHROOT_DIR/tmp/run" "$CHROOT_DIR/mnt"
     bind_docker_sock
-    if [ -x /data/docker/docker ]; then
-        mkdir -p "$CHROOT_DIR/usr/bin"
-        [ -f "$CHROOT_DIR/usr/bin/docker" ] || touch "$CHROOT_DIR/usr/bin/docker"
-        is_mounted "$CHROOT_DIR/usr/bin/docker" || mount --bind /data/docker/docker "$CHROOT_DIR/usr/bin/docker"
-    fi
+    for dbin in /data/docker/docker /usr/bin/docker /usr/sbin/docker /opt/docker/docker; do
+        if [ -x "$dbin" ]; then
+            mkdir -p "$CHROOT_DIR/usr/bin"
+            [ -f "$CHROOT_DIR/usr/bin/docker" ] || touch "$CHROOT_DIR/usr/bin/docker"
+            is_mounted "$CHROOT_DIR/usr/bin/docker" || mount --bind "$dbin" "$CHROOT_DIR/usr/bin/docker"
+            break
+        fi
+    done
     if [ -d /mnt ]; then
         is_mounted "$CHROOT_DIR/mnt" || mount --bind /mnt "$CHROOT_DIR/mnt"
     fi
@@ -228,25 +231,32 @@ mount_chroot() {
         mkdir -p "$CHROOT_DIR/extdisks"
         is_mounted "$CHROOT_DIR/extdisks" || mount --bind /extdisks "$CHROOT_DIR/extdisks"
     fi
+    if [ -d /data/other ]; then
+        mkdir -p /data/other/wiro-data "$CHROOT_DIR/data/other/wiro-data"
+        is_mounted "$CHROOT_DIR/data/other/wiro-data" || mount --bind /data/other/wiro-data "$CHROOT_DIR/data/other/wiro-data"
+    fi
 
     # Auto-detect Xiaomi router hardware model for chroot hostname & system.board
     hw="$(uci -q -c /usr/share/xiaoqiang get xiaoqiang_version.version.HARDWARE 2>/dev/null | tr 'a-z' 'A-Z' || true)"
     case "$hw" in
-        RP09) model="BE7200 Pro" ;;
-        RP04) model="BE10000 Pro" ;;
-        RD08) model="BE6500 Pro" ;;
-        RD09) model="BE7000" ;;
-        RC01) model="BE10000" ;;
-        RN02) model="BE6500" ;;
-        RN04) model="BE3600 Pro 套装版" ;;
-        RP02) model="BE3600 Pro 网线版" ;;
-        RN01) model="BE3600 Pro" ;;
-        RB06) model="AX6000" ;;
-        RA70) model="AX9000" ;;
-        *) model="${hw:+Xiaomi $hw}"; model="${model:-Xiaomi Router}" ;;
+        RP09) model="BE7200 Pro"; tgt="ipq54xx/generic" ;;
+        RP04) model="BE10000 Pro"; tgt="ipq95xx/generic" ;;
+        RD08) model="BE6500 Pro"; tgt="ipq53xx/generic" ;;
+        RC06|RD09) model="BE7000"; tgt="ipq95xx/generic" ;;
+        RC01) model="BE10000"; tgt="ipq95xx/generic" ;;
+        RN02) model="BE6500"; tgt="ipq53xx/generic" ;;
+        RN04) model="BE3600 Pro 套装版"; tgt="ipq53xx/generic" ;;
+        RP02) model="BE3600 Pro 网线版"; tgt="ipq53xx/generic" ;;
+        RN01) model="BE3600 Pro"; tgt="ipq53xx/generic" ;;
+        RB06) model="AX6000"; tgt="ipq50xx/generic" ;;
+        RA70) model="AX9000"; tgt="ipq807x/generic" ;;
+        *) model="${hw:+Xiaomi $hw}"; model="${model:-Xiaomi Router}"; tgt="aarch64/generic" ;;
     esac
     printf '%s\n' "$model" > "$CHROOT_DIR/tmp/wiro_model"
     printf '%s\n' "${hw:-UNKNOWN}" > "$CHROOT_DIR/tmp/wiro_hw"
+    if [ -f "$CHROOT_DIR/etc/openwrt_release" ]; then
+        sed -i "s|^DISTRIB_TARGET=.*|DISTRIB_TARGET=\"${tgt}\"|" "$CHROOT_DIR/etc/openwrt_release" 2>/dev/null || true
+    fi
 
     # Sync DNS resolvers from host (with public China DNS fallback)
     if [ -s /tmp/resolv.conf.auto ]; then
@@ -285,7 +295,7 @@ kill_chroot_procs() {
 
 umount_chroot() {
     for m in "$CHROOT_DIR/etc/config/firewall" "$CHROOT_DIR/etc/config/dhcp" \
-             "$CHROOT_DIR/extdisks" "$CHROOT_DIR/mnt" "$CHROOT_DIR/usr/bin/docker" \
+             "$CHROOT_DIR/data/other/wiro-data" "$CHROOT_DIR/extdisks" "$CHROOT_DIR/mnt" "$CHROOT_DIR/usr/bin/docker" \
              "$CHROOT_DIR/tmp/run/docker1.sock" "$CHROOT_DIR/tmp/run/docker.sock" \
              "$CHROOT_DIR/host/data/wiro" "$CHROOT_DIR/host/tmp" "$CHROOT_DIR/host/etc/config" \
              "$CHROOT_DIR/dev/pts" "$CHROOT_DIR/dev" "$CHROOT_DIR/sys" "$CHROOT_DIR/proc" "$CHROOT_DIR/tmp"; do
@@ -325,6 +335,8 @@ start_host_bridge() {
                                 cp -a "$CHROOT_DIR/etc/config" "$UP_TMP/config" 2>/dev/null || true
                                 cp -a "$CHROOT_DIR/etc/shadow" "$UP_TMP/shadow" 2>/dev/null || true
                                 cp -a "$CHROOT_DIR/etc/openclash" "$UP_TMP/openclash" 2>/dev/null || true
+                                cp -a "$CHROOT_DIR/etc/adguardhome.yaml" "$UP_TMP/adguardhome.yaml" 2>/dev/null || true
+                                cp -a "$CHROOT_DIR/etc/adguardhome" "$UP_TMP/adguardhome" 2>/dev/null || true
                                 kill_chroot_procs
                                 umount_chroot
                                 PARENT_DIR="$(dirname "$CHROOT_DIR")"
@@ -336,6 +348,8 @@ start_host_bridge() {
                                     [ -d "$UP_TMP/config" ] && cp -af "$UP_TMP/config/." "$CHROOT_DIR/etc/config/" 2>/dev/null || true
                                     [ -f "$UP_TMP/shadow" ] && cp -af "$UP_TMP/shadow" "$CHROOT_DIR/etc/shadow" 2>/dev/null || true
                                     [ -d "$UP_TMP/openclash" ] && cp -af "$UP_TMP/openclash" "$CHROOT_DIR/etc/" 2>/dev/null || true
+                                    [ -f "$UP_TMP/adguardhome.yaml" ] && cp -af "$UP_TMP/adguardhome.yaml" "$CHROOT_DIR/etc/adguardhome.yaml" 2>/dev/null || true
+                                    [ -d "$UP_TMP/adguardhome" ] && cp -af "$UP_TMP/adguardhome" "$CHROOT_DIR/etc/" 2>/dev/null || true
                                 else
                                     rm -rf "$NEW_DIR"
                                 fi
@@ -354,6 +368,10 @@ start_host_bridge() {
             fi
             if [ -S /var/run/docker1.sock ] && [ "$(cat "$WIRO_RUN/docker_sock.src" 2>/dev/null || true)" != "/var/run/docker1.sock" ]; then
                 bind_docker_sock >/dev/null 2>&1 || true
+                rm -rf "$CHROOT_DIR/tmp/luci-indexcache"* 2>/dev/null || true
+            elif [ -S /var/run/docker.sock ] && [ ! -s "$WIRO_RUN/docker_sock.src" ]; then
+                bind_docker_sock >/dev/null 2>&1 || true
+                rm -rf "$CHROOT_DIR/tmp/luci-indexcache"* 2>/dev/null || true
             fi
             sleep 1
         done
@@ -403,6 +421,9 @@ do_start() {
 }
 
 do_stop() {
+    while iptables -t nat -D PREROUTING -i br-lan -j WIRO_ADG_DNS 2>/dev/null; do :; done
+    iptables -t nat -F WIRO_ADG_DNS 2>/dev/null || true
+    iptables -t nat -X WIRO_ADG_DNS 2>/dev/null || true
     unpatch_header
     unpatch_nginx
     unpatch_ota

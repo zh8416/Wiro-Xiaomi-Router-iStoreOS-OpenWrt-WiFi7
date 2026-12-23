@@ -23,7 +23,7 @@
 
 ---
 
-> **Quick Facts (Wiro Xiaomi v1.0.5 · 2026-12-19)**: An open-source native OpenWrt 23.05 / iStoreOS chroot integration for **64-bit ARM64 (`aarch64`) Xiaomi Wi-Fi 7 & flagship routers** with dedicated expansion storage (`/data/other` ≥ 120 MB or USB/M.2). Keeps 100% stock Xiaomi kernel, wireless drivers, PPE/NSS hardware offload, official Mesh, and MiHome Central Hub (`miot_central`), while exposing full **iStoreOS + Argon + Official iStore + Docker** on port `:8899` with a one-click **Wiro** entry in the stock MiWiFi top bar. Reversible with one-click clean uninstall.
+> **Quick Facts (Wiro Xiaomi v1.0.7 · 2026-12-23)**: An open-source native OpenWrt 23.05 / iStoreOS chroot integration for **64-bit ARM64 (`aarch64`) Xiaomi Wi-Fi 7 & flagship routers** with dedicated expansion storage (`/data/other` ≥ 120 MB or USB/M.2). Keeps 100% stock Xiaomi kernel, wireless drivers, PPE/NSS hardware offload, official Mesh, and MiHome Central Hub (`miot_central`), while exposing full **iStoreOS + Argon + Official iStore + Docker** on port `:8899` with a one-click **Wiro** entry in the stock MiWiFi top bar. Reversible with one-click clean uninstall.
 
 ## Supported Models & Safety Warning
 
@@ -37,8 +37,8 @@
 | **Xiaomi BE7200 Pro** | `RP09` | **512 MB** (`/data/other` direct install) | **Hardware-Verified (Full E2E)** |
 | **Xiaomi BE10000 Pro** | `RP04` | **512 MB** (direct install + M.2 / USB) | Supported (Auto USB/M.2 Docker) |
 | **Xiaomi BE6500 Pro** | `RD08` | **512 MB** (`/data/other` direct install) | Supported (MiHome Hub Protected) |
-| **Xiaomi BE10000** | `RC01` | **256 MB (<512 MB · Requires `ext4` USB drive)** | Supported (10G/2.5G Auto-Detect) |
-| **Xiaomi BE7000** | `RC06` / `RD09` | **128 MB (<512 MB · Requires `ext4` USB drive)** | Supported (Requires `ext4` USB drive) |
+| **Xiaomi BE10000** | `RC01` | **256 MB (<512 MB · Requires `ext4` USB drive)** | **Hardware-Verified** |
+| **Xiaomi BE7000** | `RC06` / `RD09` | **128 MB (<512 MB · Requires `ext4` USB drive)** | **Hardware-Verified** |
 
 ## Screenshots
 
