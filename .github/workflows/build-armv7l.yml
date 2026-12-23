@@ -97,6 +97,11 @@ jobs:
           # creates a regular file instead of dereferencing into busybox.
           rm -f build/rootfs/bin/df
 
+          # Upstream 1.0.7 ships /bin/opkg as a wrapper calling /bin/opkg.real.
+          # Preserve the ImageBuilder opkg binary as opkg.real before the overlay
+          # copies the wrapper over /bin/opkg, otherwise `opkg update` fails 127.
+          mv -f build/rootfs/bin/opkg build/rootfs/bin/opkg.real
+
           # chroot-overlay mirrors the rootfs layout; copy it over verbatim.
           # Its custom header.htm overwrites argon's stock one to add the Wiro top-bar button.
           cp -a chroot-overlay/. build/rootfs/

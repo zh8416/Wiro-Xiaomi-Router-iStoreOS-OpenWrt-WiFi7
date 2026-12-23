@@ -236,6 +236,23 @@ mount_chroot() {
         is_mounted "$CHROOT_DIR/data/other/wiro-data" || mount --bind /data/other/wiro-data "$CHROOT_DIR/data/other/wiro-data"
     fi
 
+    # Bridge host iptables (Xiaomi MiWiFi ships iptables + libiptext in /usr/lib,
+    # while OpenWrt chroot only has nft). This lets wiro.iptables read the real
+    # host Filter/NAT tables and lets AdGuard DNS redirect work on iptables hosts.
+    if [ -x /usr/sbin/iptables ] && [ -d /usr/lib ]; then
+        mkdir -p "$CHROOT_DIR/host/usr/sbin" "$CHROOT_DIR/host/usr/lib"
+        is_mounted "$CHROOT_DIR/host/usr/sbin" || mount --bind /usr/sbin "$CHROOT_DIR/host/usr/sbin"
+        is_mounted "$CHROOT_DIR/host/usr/lib"  || mount --bind /usr/lib  "$CHROOT_DIR/host/usr/lib"
+        cat > "$CHROOT_DIR/usr/sbin/iptables" <<'IPT_EOF'
+#!/bin/sh
+export LD_LIBRARY_PATH="/host/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /host/usr/sbin/iptables "$@"
+IPT_EOF
+        chmod 0755 "$CHROOT_DIR/usr/sbin/iptables"
+    else
+        rm -f "$CHROOT_DIR/usr/sbin/iptables"
+    fi
+
     # Auto-detect Xiaomi router hardware model for chroot hostname & system.board
     hw="$(uci -q -c /usr/share/xiaoqiang get xiaoqiang_version.version.HARDWARE 2>/dev/null | tr 'a-z' 'A-Z' || true)"
     case "$hw" in
@@ -297,6 +314,7 @@ umount_chroot() {
     for m in "$CHROOT_DIR/etc/config/firewall" "$CHROOT_DIR/etc/config/dhcp" \
              "$CHROOT_DIR/data/other/wiro-data" "$CHROOT_DIR/extdisks" "$CHROOT_DIR/mnt" "$CHROOT_DIR/usr/bin/docker" \
              "$CHROOT_DIR/tmp/run/docker1.sock" "$CHROOT_DIR/tmp/run/docker.sock" \
+             "$CHROOT_DIR/host/usr/sbin" "$CHROOT_DIR/host/usr/lib" \
              "$CHROOT_DIR/host/data/wiro" "$CHROOT_DIR/host/tmp" "$CHROOT_DIR/host/etc/config" \
              "$CHROOT_DIR/dev/pts" "$CHROOT_DIR/dev" "$CHROOT_DIR/sys" "$CHROOT_DIR/proc" "$CHROOT_DIR/tmp"; do
         if is_mounted "$m"; then
