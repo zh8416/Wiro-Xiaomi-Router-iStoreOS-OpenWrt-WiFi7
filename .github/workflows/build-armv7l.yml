@@ -107,8 +107,12 @@ jobs:
           # ubus objects register (otherwise LuCI shows "Object not found").
           chmod 0755 build/rootfs/usr/libexec/rpcd/* 2>/dev/null || true
           chmod 0755 build/rootfs/usr/sbin/wiro-chroot-boot 2>/dev/null || true
-          # bin/df is our chroot-safe wrapper script - must be executable
-          chmod 0755 build/rootfs/bin/df 2>/dev/null || true
+          # bin/df is our chroot-safe wrapper script - must be executable.
+          # Git stores all overlay scripts as 100644, so the upstream 1.0.7
+          # additions (bin/opkg, sbin/block, wiro-be7200-istore) need +x too.
+          chmod 0755 build/rootfs/bin/df build/rootfs/bin/opkg \
+                     build/rootfs/sbin/block \
+                     build/rootfs/usr/libexec/wiro-be7200-istore 2>/dev/null || true
 
           # Safety net: verify busybox is still a real ELF (>=100KB) and sh resolves.
           BBSIZE=$(stat -c%s build/rootfs/bin/busybox)
