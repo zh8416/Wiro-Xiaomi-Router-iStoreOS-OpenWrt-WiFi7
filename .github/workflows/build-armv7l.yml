@@ -116,7 +116,7 @@ jobs:
           # Git stores all overlay scripts as 100644, so the upstream 1.0.7
           # additions (bin/opkg, sbin/block, wiro-be7200-istore) need +x too.
           chmod 0755 build/rootfs/bin/df build/rootfs/bin/opkg \
-                     build/rootfs/sbin/block \
+                     build/rootfs/sbin/block build/rootfs/sbin/logread \
                      build/rootfs/usr/libexec/wiro-be7200-istore 2>/dev/null || true
 
           # Safety net: verify busybox is still a real ELF (>=100KB) and sh resolves.

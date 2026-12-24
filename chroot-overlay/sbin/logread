@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ -r /host/tmp/messages ]; then
+    tail -n 500 /host/tmp/messages
+else
+    dmesg 2>/dev/null | tail -n 300
+fi

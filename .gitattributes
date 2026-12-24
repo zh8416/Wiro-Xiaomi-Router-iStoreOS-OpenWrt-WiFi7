@@ -23,3 +23,6 @@ chroot-overlay/bin/opkg text eol=lf
 payload/bin/wiro-ctl text eol=lf
 chroot-overlay/etc/init.d/* text eol=lf
 chroot-overlay/sbin/block text eol=lf
+
+# chroot logread compatibility wrapper - CRLF breaks its shebang
+chroot-overlay/sbin/logread text eol=lf
