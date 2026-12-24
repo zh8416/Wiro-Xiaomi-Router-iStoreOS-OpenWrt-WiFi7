@@ -38,7 +38,11 @@ model="$(cat /tmp/wiro_model 2>/dev/null | tr -d '\r\n')"
 [ -z "$model" ] && model="Xiaomi Router"
 wan_dev="$(ip -4 route 2>/dev/null | awk '/^default/{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
 [ -z "$wan_dev" ] && wan_dev="$(uci -q -c /host/etc/config get network.wan.ifname 2>/dev/null | awk '{print $1}')"
-[ -z "$wan_dev" ] && [ -d /sys/class/net/eth0 ] && wan_dev="eth0"
+# A default route via a bridge (e.g. br-lan on gateway/bridge mode routers) is not a
+# dedicated WAN physical port; emitting it as board.json network.wan.device confuses LuCI.
+case "$wan_dev" in
+    br-*|docker0|lo) wan_dev="" ;;
+esac
 
 lan_ports_json=""
 if [ -d /sys/class/net/br-lan/brif ]; then
