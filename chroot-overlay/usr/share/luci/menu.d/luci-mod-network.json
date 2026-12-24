@@ -22,6 +22,7 @@
 		},
 		"depends": {
 			"acl": [ "luci-mod-network-config" ],
+			"fs": { "/etc/config/wireless.wiro_hidden": "file" },
 			"uci": { "wireless": { "@wifi-device": true } }
 		}
 	},
