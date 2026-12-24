@@ -9,7 +9,7 @@ var callBoard = rpc.declare({ object: 'system', method: 'board' });
 return view.extend({
 	load: function() {
 		return Promise.all([
-			callIptables(),
+			L.resolveDefault(callIptables(), {}),
 			L.resolveDefault(callBoard(), {})
 		]);
 	},
