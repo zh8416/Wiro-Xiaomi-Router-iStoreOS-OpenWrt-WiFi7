@@ -16,3 +16,6 @@ chroot-overlay/www/**/*.js text eol=lf
 # LuCI Lua controllers - LF (CRLF breaks Lua loadstring on some builds)
 chroot-overlay/usr/lib/lua/luci/controller/*.lua text eol=lf
 chroot-overlay/usr/share/rpcd/ucode/luci text eol=lf
+
+# opkg wrapper is a shell script - CRLF breaks its shebang
+chroot-overlay/bin/opkg text eol=lf
