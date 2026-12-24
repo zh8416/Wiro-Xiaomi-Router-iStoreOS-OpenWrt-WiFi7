@@ -19,3 +19,7 @@ chroot-overlay/usr/share/rpcd/ucode/luci text eol=lf
 
 # opkg wrapper is a shell script - CRLF breaks its shebang
 chroot-overlay/bin/opkg text eol=lf
+# wiro-ctl and remaining shebang scripts - CRLF breaks the interpreter
+payload/bin/wiro-ctl text eol=lf
+chroot-overlay/etc/init.d/* text eol=lf
+chroot-overlay/sbin/block text eol=lf
