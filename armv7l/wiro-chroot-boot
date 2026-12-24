@@ -61,6 +61,15 @@ if [ -z "$lan_ports_json" ]; then
 fi
 [ -z "$lan_ports_json" ] && lan_ports_json='"eth1", "eth2", "eth3", "eth4"'
 
+wan_json=""
+if [ -n "$wan_dev" ]; then
+    wan_json=",
+		\"wan\": {
+			\"device\": \"${wan_dev}\",
+			\"protocol\": \"dhcp\"
+		}"
+fi
+
 cat << EOF > /etc/board.json
 {
 	"model": {
@@ -71,11 +80,7 @@ cat << EOF > /etc/board.json
 		"lan": {
 			"ports": [ ${lan_ports_json} ],
 			"protocol": "static"
-		}${wan_dev:+,
-		"wan": {
-			"device": "${wan_dev}",
-			"protocol": "dhcp"
-		}}
+		}${wan_json}
 	}
 }
 EOF
